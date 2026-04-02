@@ -1,0 +1,24 @@
+{
+  "sessionStart": "2026-03-25T04:30:00.876Z",
+  "trades": [],
+  "snapshots": [],
+  "finalStats": {
+    "totalTrades": 26,
+    "profitableTrades": 0,
+    "losingTrades": 26,
+    "winRate": 0,
+    "totalRealizedPnL": 0,
+    "totalFees": 0,
+    "netPnL": 0,
+    "percentGain": 0,
+    "netPercentGain": 0,
+    "averageWin": 0,
+    "averageLoss": 0,
+    "largestWin": 0,
+    "largestLoss": 0,
+    "averageDuration": 20,
+    "averageEffectiveness": 0,
+    "medianEffectiveness": 0,
+    "sessionEnd": "2026-03-25T04:39:01.919Z"
+  }
+}
