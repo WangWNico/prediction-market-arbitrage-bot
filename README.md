@@ -1,183 +1,190 @@
-# Disclaimer: Not financial advice. Educational purposes only.
-
 # Prediction Market Arbitrage Bot
 
-An educational bot that detects and executes synthetic arbitrage strategies between Polymarket and Kalshi. Built with [pmxt](https://pmxt.dev) - the number 1 unified API for prediction markets.
+Educational JavaScript bot for scanning synthetic arbitrage opportunities between Polymarket and Kalshi.
 
-## What is Synthetic Arbitrage?
+## Disclaimer
 
-Traditional arbitrage guarantees profit by exploiting price differences. This bot implements **synthetic arbitrage**: buying YES on one platform and No on another for the same outcome. If executed simultaneously at favorable prices, you lock in profit when prices converge.
+Not financial advice. Educational use only.
 
-**Example:**
-- Polymarket: Kevin Warsh YES = 41¢
-- Kalshi: Kevin Warsh NO = 57¢
-- **Total cost: 98¢**
-- **Payout if executed: 100¢**
-- **Potential profit: 2¢**
+## Current Status
 
-**Execution Strategy:** We aggressively take liquidity using **Market Orders** on both platforms simultaneously. We do not place limit orders or wait for fills—we instantly seize the best available price to lock in the spread.
+- Dry-run simulation is fully supported (default mode).
+- The bot can fetch and analyze live market data from both exchanges.
+- Direct live order placement is not implemented yet in the exchange clients, so live trading is currently not supported out of the box.
 
-## Quick Start
+## What This Bot Does
 
-### 1. Install Dependencies
+The bot looks for synthetic arbitrage where opposite legs across exchanges sum to less than 100 cents.
+
+Example:
+- Buy YES on platform A at 42c
+- Buy NO on platform B at 57c
+- Total cost: 99c
+- Theoretical spread: 1c
+
+It continuously:
+- fetches market data from both venues,
+- matches equivalent outcomes,
+- computes candidate arbitrage spreads,
+- filters opportunities by configurable constraints,
+- simulates execution and exits in dry-run mode.
+
+## Key Features
+
+- Canonical market matching with rule-aware compatibility checks.
+- Opportunity ranking by volume and spread.
+- Configurable guardrails: min profit, min price threshold, max hold time, stop loss, take profit.
+- Realistic dry-run simulation:
+   - slippage,
+   - fee modeling,
+   - volume impact,
+   - partial fills.
+- Position lifecycle tracking with entry/exit PnL.
+- Trade history stats (win rate, average win/loss, total realized PnL).
+- JSON logging for full session results.
+
+## Requirements
+
+- Node.js 18+
+- npm
+
+## Setup
+
+1. Install dependencies:
 
 ```bash
 npm install
 ```
 
-### 2. Configure Markets
-
-Edit `config.js` to set your target markets:
-
-```javascript
-export const config = {
-  polymarketUrl: 'https://polymarket.com/event/who-will-trump-nominate-as-fed-chair',
-  kalshiUrl: 'https://kalshi.com/markets/kxfedchairnom/fed-chair-nominee/kxfedchairnom-29',
-  pollIntervalSeconds: 30,
-  minProfitCents: 1,
-  tradingMode: 'YOLO', // or 'CONSERVATIVE'
-  dryRun: true, // Set to false for live trading
-};
-```
-
-### 3. Set Up Credentials (Optional for Dry Run)
-
-Copy `.env.example` to `.env` and add your API keys:
+2. Create env file:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env`:
+PowerShell alternative:
+
+```powershell
+Copy-Item .env.example .env
 ```
+
+3. Edit config in `config.js`.
+
+Dry run does not require credentials, but you can set these for future live integration:
+
+```env
 POLYMARKET_PRIVATE_KEY=your_private_key_here
 KALSHI_API_KEY=your_api_key_here
 KALSHI_API_SECRET=your_api_secret_here
 ```
 
-### 4. Run the Bot
+## Run
 
 ```bash
 npm start
 ```
 
-## How It Works
+Watch mode:
 
-### 1. Market Matching
-The bot uses fuzzy matching (Jaccard + Levenshtein distance) to pair outcomes:
-- "Kevin Warsh" on Polymarket -> "Kevin Warsh" on Kalshi
-- Handles slight naming variations automatically
+```bash
+npm run dev
+```
 
-### 2. Arbitrage Detection
-For each matched outcome, calculates both strategies:
-- Strategy 1: Buy YES on Polymarket + Buy NO on Kalshi
-- Strategy 2: Buy YES on Kalshi + Buy NO on Polymarket
+Run tests:
 
-Picks the strategy with maximum profit.
+```bash
+npm test
+```
 
-### 3. Execution (YOLO Mode)
-- Finds the best arbitrage opportunity (highest profit)
-- Goes ALL IN with available capital
-- Places market orders on both platforms
-- Waits for fills
+## Utility Scripts
 
-### 4. Exit & Rotation Strategy
-- **Profit Taking:** When markets converge (profit < 1¢), we sell to realize gains.
-- **Opportunity Rotation:** If a **better** arbitrage opportunity appears (higher spread), we immediately exit the current position to rotate capital into the more profitable trade.
+Run a connectivity and parsing smoke test:
 
-## Configuration Options
+```bash
+node scripts/liveSmokeTest.js
+```
+
+Analyze filter constraints on current quotes:
+
+```bash
+node scripts/analyzeConstraints.js
+```
+
+## Configuration Reference
+
+Main options in `config.js`:
 
 | Option | Description | Default |
-|--------|-------------|---------|
-| `polymarketUrl` | Polymarket event URL | Required |
-| `kalshiUrl` | Kalshi market URL | Required |
-| `pollIntervalSeconds` | How often to check prices | 30 |
-| `minProfitCents` | Minimum profit to execute trade | 1 |
-| `tradingMode` | 'YOLO' (all-in) or 'CONSERVATIVE' | 'YOLO' |
-| `tradeAmountCents` | Fixed amount if CONSERVATIVE | 100 |
-| `matchingThreshold` | Fuzzy match threshold (0-1) | 0.7 |
-| `dryRun` | Test mode (no real trades) | true |
+|---|---|---|
+| `polymarketUrl` | Polymarket event URL | NCAA tournament example |
+| `kalshiUrl` | Kalshi market URL | NCAA tournament example |
+| `pollIntervalSeconds` | Poll interval | `5` |
+| `minProfitCents` | Minimum profit threshold | `0.01` |
+| `tradingMode` | `YOLO` or `CONSERVATIVE` | `YOLO` |
+| `tradeAmountCents` | Fixed trade amount in `CONSERVATIVE` mode | `100` |
+| `matchingThreshold` | Canonical match threshold (0-1) | `0.7` |
+| `dryRun` | Use simulation mode | `true` |
+| `topNOpportunities` | Number of opportunities to display | `5` |
+| `verboseTerminal` | Show diagnostics | `true` |
+| `minPriceThreshold` | Skip outcomes priced at or below this value (cents) | `2` |
+| `takeProfitCents` | Exit position when unrealized PnL is above this | `0` (disabled) |
+| `stopLossCents` | Exit position when unrealized PnL is below negative of this | `0` (disabled) |
+| `maxHoldSeconds` | Time-based exit in seconds | `20` |
+| `dryRunJsonLogPath` | Session output JSON path | `./dry-run-results.json` |
 
-## Example Output
+Simulation parameters:
 
-```
-================================================================================
-  PREDICTION MARKET ARBITRAGE BOT
-  Educational Demo - Built with https://pmxt.dev
-================================================================================
+| Option | Description | Default |
+|---|---|---|
+| `simulationParams.slippagePercent` | Fill slippage percent | `0` |
+| `simulationParams.feePercent` | Fee percent per side | `0` |
+| `simulationParams.volumeImpactFactor` | Impact sensitivity to volume | `0.5` |
+| `simulationParams.fillRateRange` | Partial fill range | `[1.0, 1.0]` |
 
-Initializing Arbitrage Bot...
-API clients initialized
+## Dry-Run Output
 
-Bot started! Polling every 30s
-Min profit: 1¢
-Trading mode: YOLO
-Dry run: YES
+The bot prints:
+- current unrealized and realized PnL,
+- scan and filtering diagnostics,
+- top opportunities,
+- entry/exit execution simulation details,
+- cumulative trade stats.
 
---------------------------------------------------------------------------------
-
-Fetching markets...
-   Polymarket: who-will-trump-nominate-as-fed-chair
-   Kalshi: kxfedchairnom
-
-Found 6 Polymarket outcomes, 3 Kalshi outcomes
-
-Matched 3 outcome pairs
-
-Found 1 arbitrage opportunity:
-
-   1. Kevin Warsh
-      Buy YES on Polymarket (42¢), Buy NO on Kalshi (57¢)
-      Profit: 1.00¢ (0.95 match)
-
-EXECUTING ARBITRAGE OPPORTUNITY!
-   Outcome: Kevin Warsh
-   Strategy: Buy YES on Polymarket (42¢), Buy NO on Kalshi (57¢)
-   Expected Profit: 1.00¢
-
-   [DRY RUN] Would execute: polymarket YES 1000¢ on market poly-123
-   [DRY RUN] Would execute: kalshi NO 1000¢ on market kalshi-456
-
-Both trades executed successfully!
-```
+At shutdown, it writes JSON output (default: `dry-run-results.json`) containing:
+- session metadata,
+- per-trade details,
+- final aggregate stats.
 
 ## Project Structure
 
-```
+```text
 prediction-market-arbitrage-bot/
-├── config.js              # User configuration
-├── .env.example           # Environment variables template
-├── package.json           # Dependencies
+├── config.js
+├── DRY_RUN_ENHANCEMENT.md
+├── dry-run-results.json
+├── scripts/
+│   ├── analyzeConstraints.js
+│   └── liveSmokeTest.js
 ├── src/
-│   ├── index.js          # Entry point
-│   ├── bot.js            # Main bot logic
-│   ├── matcher.js        # Fuzzy matching algorithms
-│   └── arbitrage.js      # Arbitrage calculations
-└── README.md             # This file
+│   ├── arbitrage.js
+│   ├── bot.js
+│   ├── index.js
+│   ├── jsonLogger.js
+│   ├── marketCanonicalizer.js
+│   ├── matcher.js
+│   ├── simulator.js
+│   ├── tradeHistory.js
+│   └── clients/
+│       ├── kalshiClient.js
+│       └── polymarketClient.js
+└── test/
 ```
 
-## Disclaimer
+## Limitations
 
-This is an educational project to demonstrate algorithmic trading concepts. 
-
-- Ignores gas fees, trading fees, and slippage
-- Uses simplified market order execution
-- Not optimized for real-world profitability
-- Use at your own risk
-
-## Built With
-
-- [pmxt.dev](https://pmxt.dev) - Unified prediction market API
-- Node.js - Runtime
-- Pure JavaScript - No frameworks needed
-
-## Learn More
-
-- [pmxt.dev Documentation](https://pmxt.dev/docs)
-- [Polymarket API](https://docs.polymarket.com)
-- [Kalshi API](https://docs.kalshi.com)
-
-# Disclaimer: Not financial advice. Educational purposes only.
+- Live order placement methods currently throw not-implemented errors in client adapters.
+- Exchange fees, liquidity constraints, and execution latency can materially affect real-world performance.
+- This project is for research and education, not production trading.
 
 ## License
 
